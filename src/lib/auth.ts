@@ -5,8 +5,12 @@ import { SESSION_COOKIE, verifySession, type SessionPayload } from "./session";
 // Hachage de mot de passe (PBKDF2-HMAC-SHA256, Web Crypto — sans dépendance native)
 // et lecture de la session courante côté serveur.
 
-// Mot de passe par défaut des comptes de démonstration (cf. README).
-export const DEFAULT_PASSWORD = "trekka2026";
+// Mot de passe provisoire d'un nouveau compte : aléatoire, montré une seule fois
+// au super-administrateur qui crée le compte.
+export function genererMotDePasseProvisoire(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return toB64(bytes).replace(/\+/g, "x").replace(/\//g, "y");
+}
 
 const ENC = new TextEncoder();
 const PBKDF2_ITERATIONS = 100_000;

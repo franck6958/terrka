@@ -26,7 +26,7 @@ renseignée dans `.env.local` :
 
 ```bash
 # Initialise le schéma + le jeu de démonstration (idempotent) :
-curl -X POST http://localhost:3000/api/seed
+curl -X POST -H "Authorization: Bearer $SEED_SECRET" http://localhost:3000/api/seed
 ```
 
 Le schéma de référence est dans [`db/schema.sql`](db/schema.sql). L'accès aux
@@ -41,8 +41,8 @@ Connexion par e-mail + mot de passe validée contre la table `utilisateurs`
 sont protégées par `src/middleware.ts` ; l'accès à certains modules est restreint
 par rôle (`src/lib/rbac.ts` — ex. `/utilisateurs` réservé au super-admin).
 
-Après le seed, tous les comptes de démonstration partagent le mot de passe
-**`trekka2026`**. Exemples :
+Après le seed, tous les comptes de démonstration partagent le mot de passe de
+`SEED_PASSWORD` (à définir dans `.env.local`, jamais dans le dépôt). Exemples :
 
 | Rôle | E-mail |
 |------|--------|
