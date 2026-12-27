@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import {
   deleteDocument,
   getDocumentContenu,
@@ -8,6 +9,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const TYPES_AFFICHABLES = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
+
 // Télécharge ou prévisualise le contenu réel d'un document (BF-09).
 //   GET /api/documents/[id]              → téléchargement (attachment)
 //   GET /api/documents/[id]?inline=1     → aperçu dans le navigateur (inline)
@@ -16,6 +19,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await getSessionUser())) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const { id } = await params;
     const doc = await getDocumentContenu(id);
     if (!doc) {
@@ -25,13 +31,18 @@ export async function GET(
       );
     }
     const buffer = Buffer.from(doc.contenu, "base64");
-    const inline = new URL(req.url).searchParams.get("inline") === "1";
+    // Le type vient de la personne qui a déposé le fichier : seuls les types sans
+    // script (PDF, images matricielles) sont affichés, le reste est téléchargé.
+    const mime = doc.mime ?? "application/octet-stream";
+    const inline =
+      TYPES_AFFICHABLES.has(mime) && new URL(req.url).searchParams.get("inline") === "1";
     const disposition = inline ? "inline" : "attachment";
     // Nom de fichier sûr pour l'en-tête (RFC 5987 pour les caractères non-ASCII).
     const filename = encodeURIComponent(doc.nom);
     return new NextResponse(buffer, {
       headers: {
-        "Content-Type": doc.mime ?? "application/octet-stream",
+        "Content-Type": TYPES_AFFICHABLES.has(mime) ? mime : "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
         "Content-Disposition": `${disposition}; filename*=UTF-8''${filename}`,
         "Content-Length": String(buffer.length),
         "Cache-Control": "private, no-store",
@@ -49,6 +60,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await getSessionUser())) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const { id } = await params;
     const body = (await req.json()) as Partial<UpdateDocumentInput>;
     if (!body.nom || !body.type || !body.projetId) {
@@ -75,6 +89,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await getSessionUser())) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const { id } = await params;
     const supprime = await deleteDocument(id);
     if (!supprime) {

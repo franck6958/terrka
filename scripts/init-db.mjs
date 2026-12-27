@@ -39,7 +39,11 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const DEFAULT_PASSWORD = "trekka2026"; // cf. src/lib/auth.ts & README
+const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "";
+if (SEED_PASSWORD.length < 12) {
+  console.error("✖ SEED_PASSWORD introuvable ou trop court (12 caractères minimum, dans .env.local).");
+  process.exit(1);
+}
 
 function hashPassword(password) {
   const salt = randomBytes(16);
@@ -119,7 +123,7 @@ const journal = [
 
 async function main() {
   const sql = neon(process.env.DATABASE_URL);
-  const motDePasseHash = hashPassword(DEFAULT_PASSWORD);
+  const motDePasseHash = hashPassword(SEED_PASSWORD);
 
   // On accumule toutes les requêtes (DDL + DML) puis on les exécute dans une
   // seule transaction → connexion unique, DDL visible des INSERT suivants.
@@ -226,7 +230,7 @@ async function main() {
 
   console.log("✔ Base TREKKA initialisée.");
   console.log(`  projets: ${projets.length} · alertes: ${alertes.length} · utilisateurs: ${utilisateurs.length} · documents: ${documents.length} · journal: ${journal.length}`);
-  console.log(`  Super-admin : admin@trekka.cm  ·  mot de passe : ${DEFAULT_PASSWORD}`);
+  console.log(`  Super-admin : admin@trekka.cm  ·  mot de passe : celui de SEED_PASSWORD`);
 }
 
 main().catch((err) => {

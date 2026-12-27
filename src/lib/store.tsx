@@ -91,7 +91,8 @@ interface StoreValue {
   // — Remarques (maître d'ouvrage + super-administrateur) —
   addRemarque: (projetId: string, tacheId: string, contenu: string) => Promise<boolean>;
   removeRemarque: (projetId: string, remarqueId: string) => Promise<boolean>;
-  addUtilisateur: (input: NewUtilisateurInput) => Promise<boolean>;
+  /** Renvoie le mot de passe provisoire du compte créé, ou null en cas d'échec. */
+  addUtilisateur: (input: NewUtilisateurInput) => Promise<string | null>;
   setUtilisateurActif: (id: string, actif: boolean) => Promise<void>;
   setUtilisateurRole: (id: string, role: Role) => Promise<boolean>;
   updateUtilisateur: (id: string, input: { nom: string; email: string }) => Promise<boolean>;
@@ -434,13 +435,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? `HTTP ${res.status}`);
       }
-      const { utilisateur } = (await res.json()) as { utilisateur: Utilisateur };
+      const { utilisateur, motDePasseProvisoire } = (await res.json()) as {
+        utilisateur: Utilisateur;
+        motDePasseProvisoire: string;
+      };
       setUtilisateurs((prev) => [...prev, utilisateur].sort((a, b) => a.nom.localeCompare(b.nom)));
-      return true;
+      return motDePasseProvisoire;
     } catch (e) {
       console.error(e);
       setError(e instanceof Error ? e.message : "La création du compte a échoué.");
-      return false;
+      return null;
     }
   }, []);
 

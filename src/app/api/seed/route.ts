@@ -1,15 +1,30 @@
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { projets, alertes, utilisateurs, documents, journal } from "@/lib/data";
-import { hashPassword, DEFAULT_PASSWORD } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 // Initialise la base TREKKA : crée le schéma (idempotent) puis injecte le
 // jeu de démonstration depuis src/lib/data.ts.
-// À appeler une fois après provisionnement de la base : POST /api/seed
-// Les INSERT utilisent ON CONFLICT DO NOTHING → réexécutable sans doublon.
-export async function POST() {
+// À appeler une fois après provisionnement de la base : POST /api/seed avec
+// l'en-tête « Authorization: Bearer <SEED_SECRET> ». Sans SEED_SECRET ni
+// SEED_PASSWORD, la route est fermée : elle crée un super-administrateur.
+// Les INSERT utilisent ON CONFLICT DO NOTHING → réexécutable sans doublon, et
+// sans toucher au mot de passe d'un compte existant.
+const MIN_SECRET = 16;
+const MIN_PASSWORD = 12;
+
+export async function POST(req: Request) {
+  const secret = process.env.SEED_SECRET ?? "";
+  const seedPassword = process.env.SEED_PASSWORD ?? "";
+  if (
+    secret.length < MIN_SECRET ||
+    seedPassword.length < MIN_PASSWORD ||
+    req.headers.get("authorization") !== `Bearer ${secret}`
+  ) {
+    return NextResponse.json({ error: "Introuvable." }, { status: 404 });
+  }
   try {
     // — Schéma —
     await sql`
@@ -167,13 +182,13 @@ export async function POST() {
         ON CONFLICT (id) DO NOTHING`;
     }
 
-    // Tous les comptes de démo partagent le même mot de passe (cf. README).
-    const motDePasseHash = await hashPassword(DEFAULT_PASSWORD);
+    // Tous les comptes de démo partagent le mot de passe SEED_PASSWORD (cf. README).
+    const motDePasseHash = await hashPassword(seedPassword);
     for (const u of utilisateurs) {
       await sql`
         INSERT INTO utilisateurs (id, nom, role, email, actif, mot_de_passe_hash)
         VALUES (${u.id}, ${u.nom}, ${u.role}, ${u.email}, ${u.actif}, ${motDePasseHash})
-        ON CONFLICT (id) DO UPDATE SET mot_de_passe_hash = EXCLUDED.mot_de_passe_hash`;
+        ON CONFLICT DO NOTHING`;
     }
 
     // Affectations tâche ↔ ouvriers (après l'insertion des comptes utilisateurs).

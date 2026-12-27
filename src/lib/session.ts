@@ -31,9 +31,16 @@ function b64urlDecode(s: string): Uint8Array {
   return out;
 }
 
+const DEV_SECRET = "dev-secret-trekka-a-remplacer";
+
 function getSecret(): string {
-  // En production, AUTH_SECRET doit être défini (.env.local). Fallback dev documenté.
-  return process.env.AUTH_SECRET || "dev-secret-trekka-a-remplacer";
+  const secret = process.env.AUTH_SECRET;
+  // Valeurs d'exemple publiées dans ce dépôt : quiconque les lit peut signer une session.
+  const publique = !secret || secret === DEV_SECRET || secret.startsWith("changez-moi");
+  if (publique && process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET doit être défini avec une valeur aléatoire en production.");
+  }
+  return secret || DEV_SECRET;
 }
 
 async function hmacKey(): Promise<CryptoKey> {

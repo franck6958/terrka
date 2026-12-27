@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { getProjets, getAlertes, getUtilisateurs, getDocuments } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,9 @@ export const dynamic = "force-dynamic";
 // (projets, alertes, utilisateurs, documents).
 export async function GET() {
   try {
+    if (!(await getSessionUser())) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const [projets, alertes, utilisateurs, documents] = await Promise.all([
       getProjets(),
       getAlertes(),

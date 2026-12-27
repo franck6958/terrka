@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { createDocument, formatTaille, type NewDocumentInput } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ interface UploadBody extends Partial<NewDocumentInput> {
 // métadonnées sont persistées (rétrocompatible avec l'ancien comportement).
 export async function POST(req: Request) {
   try {
+    if (!(await getSessionUser())) {
+      return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+    }
     const body = (await req.json()) as UploadBody;
     if (!body.nom || !body.type || !body.projetId) {
       return NextResponse.json({ error: "Nom, type et projet sont requis." }, { status: 400 });

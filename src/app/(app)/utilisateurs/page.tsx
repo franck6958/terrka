@@ -18,18 +18,23 @@ export default function UtilisateursPage() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [compteCree, setCompteCree] = useState<{ nom: string; motDePasse: string } | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     const data = new FormData(e.currentTarget);
-    const ok = await addUtilisateur({
-      nom: String(data.get("nom") ?? "").trim(),
+    const nom = String(data.get("nom") ?? "").trim();
+    const motDePasse = await addUtilisateur({
+      nom,
       email: String(data.get("email") ?? "").trim(),
       role: data.get("role") as Role,
     });
     setSaving(false);
-    if (ok) setOpen(false);
+    if (motDePasse) {
+      setOpen(false);
+      setCompteCree({ nom, motDePasse });
+    }
   }
 
   return (
@@ -137,6 +142,23 @@ export default function UtilisateursPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={compteCree !== null} onClose={() => setCompteCree(null)} title="Compte créé">
+        <div className="space-y-4">
+          <p className="text-sm text-slate">
+            Voici le mot de passe provisoire de <span className="font-medium text-ink">{compteCree?.nom}</span>. Il ne
+            sera plus affiché : transmettez-le de façon sécurisée, puis demandez-lui de le changer dans son profil.
+          </p>
+          <p className="rounded-control border border-line bg-surface px-3 py-2 text-center font-mono text-sm text-ink">
+            {compteCree?.motDePasse}
+          </p>
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setCompteCree(null)} className="btn btn-primary">
+              Terminé
+            </button>
+          </div>
+        </div>
       </Modal>
     </>
   );
